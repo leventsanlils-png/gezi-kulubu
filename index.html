@@ -71,6 +71,7 @@ dialog h2{margin:12px 0 4px}
     <label style="font-weight:400"><input type="checkbox" id="afisSil" style="width:auto"> Afişi kaldır</label></div>
    <button class="btn" id="tsave">Geziyi Yayınla</button> <button type="button" class="btn ghost" id="tcancel" hidden>Vazgeç</button><p class="mut" id="tmsg"></p></form>
   <h3>Yayınlanan geziler</h3><div id="atrips"></div>
+  <h3>Geziye katılmak isteyenler</h3><div id="katilim"></div>
   <h3>Kayıtlı öğretmenler</h3><div id="teachers"></div>
   <h3>Gelen öneriler</h3><div id="inbox"></div>
  </div>
@@ -150,6 +151,8 @@ function openTrip(t){
  if(t.afis){const i=el("img");i.src=t.afis;i.alt=t.ad+" afişi";d.append(i)}
  const n=el("p",t.not||"Program ayrıntısı eklenmedi.");n.style.whiteSpace="pre-wrap";
  d.append(el("h2",t.ad),el("p",fmt(t),"mut"),n);
+ d.append(joinBox(t));
+ if(isAdmin){const k=katilimlar.filter(x=>x.geziId===t.id).length;d.append(el("p",k+" kişi bu geziye katılmak istiyor.","mut"))}
  if(isAdmin){
   const e=el("button","Düzenle","btn");e.type="button";e.onclick=()=>{$("gdlg").close();startEdit(t)};
   const s=el("button","Sil","btn ghost");s.type="button";s.style.marginLeft="8px";
@@ -158,6 +161,36 @@ function openTrip(t){
  $("gdlg").showModal();
 }
 $("gclose").onclick=()=>$("gdlg").close();
+let katilimlar=[];
+function joinBox(t){
+ const wrap=el("div");const b=el("button","Geziye Katıl","btn");b.type="button";b.style.background="#128c4a";
+ const f=el("form",null,"box");f.hidden=true;
+ const inp=(lbl,name,type,extra)=>{const l=el("label",lbl);const i=document.createElement("input");i.name=name;i.type=type;i.required=true;Object.assign(i,extra||{});l.append(i);return l};
+ f.append(el("h3","Geziye katılım: "+t.ad),
+  inp("Adı Soyadı","ad","text",{maxLength:80,autocomplete:"name"}),
+  inp("Telefon","telefon","tel",{pattern:"[0-9 +]{10,17}",placeholder:"05xx xxx xx xx",autocomplete:"tel"}),
+  inp("E-posta","eposta","email",{maxLength:120,autocomplete:"email"}));
+ const send=el("button","Katılım İsteğini Gönder","btn");const m=el("p","Bilgileriniz yalnızca kulüp yöneticisine iletilir.","mut");f.append(send,m);
+ if(me){f.elements.ad.value=me.ad||"";f.elements.telefon.value=me.telefon||""}
+ b.onclick=()=>{f.hidden=false;b.hidden=true;f.elements.ad.focus()};
+ f.onsubmit=async e=>{e.preventDefault();if(!fb){m.textContent="Kurulum tamamlanmadı.";return}
+  const d=Object.fromEntries(new FormData(f));send.disabled=true;m.textContent="Gönderiliyor...";
+  try{await fs.addDoc(fs.collection(db,"katilimlar"),{geziId:t.id,geziAd:t.ad,ad:d.ad.trim(),telefon:d.telefon.trim(),eposta:d.eposta.trim(),tarih:new Date().toLocaleDateString("tr-TR")});
+   f.replaceChildren(el("h3","Katılım isteğiniz alındı."),el("p","Kulüp yöneticisi sizinle iletişime geçecek.","mut"))}
+  catch(x){send.disabled=false;m.textContent="Gönderilemedi. Bilgileri kontrol edip tekrar deneyin."}};
+ wrap.append(b,f);return wrap;
+}
+function drawKatilim(){
+ const box=$("katilim");box.replaceChildren();
+ if(!katilimlar.length){box.append(card("Henüz katılım isteği yok."));return}
+ const by={};katilimlar.forEach(k=>(by[k.geziAd]=by[k.geziAd]||[]).push(k));
+ Object.entries(by).forEach(([ad,rows])=>{const c=card(el("h3",ad+" ("+rows.length+" kişi)"));
+  rows.forEach(k=>{const r=el("p",k.ad+" · "+k.telefon+" · "+k.eposta+" · "+k.tarih);
+   const x=el("button","Sil","btn ghost");x.type="button";x.style.cssText="padding:4px 10px;margin-left:8px;font-size:.85rem";
+   x.onclick=()=>{if(x.dataset.ok)fs.deleteDoc(fs.doc(db,"katilimlar",k.id)).catch(()=>x.textContent="Silinemedi");else{x.dataset.ok=1;x.textContent="Emin misiniz? Tekrar dokunun"}};
+   r.append(x);c.append(r)});
+  box.append(c)});
+}
 $("gdlg").addEventListener("click",e=>{if(e.target===$("gdlg"))$("gdlg").close()});
 let afisData=null;
 function resizeImage(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{
@@ -194,7 +227,7 @@ function watch(ref,fn){subs.push(fs.onSnapshot(ref,fn,()=>{}))}
 const list=s=>s.docs.map(d=>({id:d.id,...d.data()}));
 async function onUser(user){
  subs.forEach(u=>u());subs=[];isAdmin=false;me=null;
- $("mine").replaceChildren();$("teachers").replaceChildren();$("inbox").replaceChildren();
+ $("mine").replaceChildren();$("teachers").replaceChildren();$("inbox").replaceChildren();$("katilim").replaceChildren();katilimlar=[];
  const google=!!user&&user.providerData.some(p=>p.providerId==="google.com");
  if(google){try{await fs.getDoc(fs.doc(db,"yonetici","kontrol"));isAdmin=true}catch(e){}}
  $("astate").textContent=!google?"Yönetici Google hesabıyla giriş yapar.":isAdmin?"Yönetici olarak giriş yaptınız.":"Bu Google hesabının yönetici yetkisi yok.";
@@ -208,6 +241,7 @@ async function onUser(user){
    if(!t.children.length)t.append(card("Henüz kayıt yok."));if(!i.children.length)i.append(card("Henüz öneri yok."))};
   watch(fs.collection(db,"ogretmenler"),s=>{people=Object.fromEntries(list(s).map(p=>[p.id,p]));draw()});
   watch(fs.collection(db,"oneriler"),s=>{ideas=list(s);draw()});
+  watch(fs.collection(db,"katilimlar"),s=>{katilimlar=list(s);drawKatilim()});
  }else if(user&&!google){
   watch(fs.doc(db,"ogretmenler",user.uid),s=>{me=s.exists()?s.data():null;renderUser()});
   watch(fs.query(fs.collection(db,"oneriler"),fs.where("uid","==",user.uid)),s=>{
