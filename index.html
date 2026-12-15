@@ -128,7 +128,7 @@ const $=id=>document.getElementById(id);
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const card=(...n)=>{const c=el("div",null,"box");c.append(...n);return c};
 const LISTS={programlar:"Gezi Programları",yurtici:"Yurt İçi Gezileri",yurtdisi:"Yurt Dışı Gezileri"};
-let fb=null,au,fs,auth,db,isAdmin=false,me=null,trips=null,subs=[],editId=null;
+let fb=null,au,fs,auth,db,isAdmin=false,me=null,trips=null,tripsErr=false,subs=[],editId=null;
 const who=p=>BILGI?(p.ad||p.kullanici):p.kullanici;
 
 function view(){
@@ -150,7 +150,7 @@ function posterCard(t){
 function grid(list){const g=el("div",null,"posters");list.forEach(t=>g.append(posterCard(t)));return g}
 function renderTrips(){
  const h=location.hash.slice(1),box=$("trips"),abox=$("atrips");box.replaceChildren();abox.replaceChildren();
- if(!trips){box.append(card(fb?"Programlar şu anda yüklenemiyor.":(firebaseConfig.apiKey?"Gezi programları yükleniyor…":"Kurulum tamamlanınca gezi programları burada görünecek.")));return}
+ if(!trips){box.append(card(tripsErr?"Programlar şu anda yüklenemiyor. Sayfayı yenileyin.":(firebaseConfig.apiKey?"Gezi programları yükleniyor…":"Kurulum tamamlanınca gezi programları burada görünecek.")));return}
  const rows=trips.filter(t=>h==="programlar"||t.tur===(h==="yurtici"?"ici":"disi"));
  if(!rows.length)box.append(card("Henüz yayınlanmış gezi yok."));else box.append(grid(rows));
  if(isAdmin){if(trips.length)abox.append(grid(trips));else abox.append(card("Henüz yayınlanmış gezi yok."))}
@@ -321,7 +321,7 @@ if(firebaseConfig.apiKey){
  const v="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
  const app=await import(v+"app.js");au=await import(v+"auth.js");fs=await import(v+"firestore.js");
  fb=app.initializeApp(firebaseConfig);auth=au.getAuth(fb);db=fs.getFirestore(fb);
- fs.onSnapshot(fs.collection(db,"geziler"),s=>{trips=list(s).sort((a,b)=>a.tarih.localeCompare(b.tarih));renderTrips()},()=>{trips=null;renderTrips()});
+ fs.onSnapshot(fs.collection(db,"geziler"),s=>{tripsErr=false;trips=list(s).sort((a,b)=>a.tarih.localeCompare(b.tarih));renderTrips()},()=>{trips=null;tripsErr=true;renderTrips()});
  au.onAuthStateChanged(auth,onUser);
 }else $("setup").hidden=false;
 </script></body></html>
