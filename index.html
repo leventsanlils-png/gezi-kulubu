@@ -141,7 +141,7 @@ function posterCard(t){
 function grid(list){const g=el("div",null,"posters");list.forEach(t=>g.append(posterCard(t)));return g}
 function renderTrips(){
  const h=location.hash.slice(1),box=$("trips"),abox=$("atrips");box.replaceChildren();abox.replaceChildren();
- if(!trips){box.append(card(fb?"Programlar şu anda yüklenemiyor.":"Kurulum tamamlanınca gezi programları burada görünecek."));return}
+ if(!trips){box.append(card(fb?"Programlar şu anda yüklenemiyor.":(firebaseConfig.apiKey?"Gezi programları yükleniyor…":"Kurulum tamamlanınca gezi programları burada görünecek.")));return}
  const rows=trips.filter(t=>h==="programlar"||t.tur===(h==="yurtici"?"ici":"disi"));
  if(!rows.length)box.append(card("Henüz yayınlanmış gezi yok."));else box.append(grid(rows));
  if(isAdmin){if(trips.length)abox.append(grid(trips));else abox.append(card("Henüz yayınlanmış gezi yok."))}
