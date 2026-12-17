@@ -17,6 +17,7 @@ jobs:
           workload_identity_provider: projects/328748635078/locations/global/workloadIdentityPools/levent/providers/gezi-kulubu
           service_account: gezi-hosting-deploy@inegol-gezi-kulubu.iam.gserviceaccount.com
           token_format: access_token
+          create_credentials_file: false
       - name: Firebase Hosting'e yayınla
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}

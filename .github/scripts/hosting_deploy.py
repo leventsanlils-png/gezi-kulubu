@@ -21,7 +21,7 @@ files = {}
 for root, dirs, names in os.walk("."):
     dirs[:] = [d for d in dirs if not d.startswith(".")]
     for n in names:
-        if n.startswith(".") or n in SKIP:
+        if n.startswith(".") or n in SKIP or n.startswith("gha-creds-"):
             continue
         p = os.path.join(root, n)
         gz = gzip.compress(open(p, "rb").read(), mtime=0)
