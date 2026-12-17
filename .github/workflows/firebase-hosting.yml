@@ -5,22 +5,20 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  checks: write
+  id-token: write
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    env:
-      HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Anahtar yoksa atla
-        if: env.HAS_KEY != 'true'
-        run: echo "FIREBASE_SERVICE_ACCOUNT anahtarı henüz eklenmedi, Firebase yayını atlandı."
-      - name: Firebase Hosting'e yayınla
-        if: env.HAS_KEY == 'true'
-        uses: FirebaseExtended/action-hosting-deploy@v0
+      - id: auth
+        uses: google-github-actions/auth@v2
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          channelId: live
-          projectId: inegol-gezi-kulubu
+          workload_identity_provider: projects/328748635078/locations/global/workloadIdentityPools/levent/providers/gezi-kulubu
+          service_account: gezi-hosting-deploy@inegol-gezi-kulubu.iam.gserviceaccount.com
+          create_credentials_file: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Firebase Hosting'e yayınla
+        run: npx --yes firebase-tools@13 deploy --only hosting --project inegol-gezi-kulubu --non-interactive
